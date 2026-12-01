@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}配置 · Portrait Bot{% endblock %}
+{% block nav_config %}on{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>配置</h1>
+    <p class="lede">只读摘要。要改请编辑 <code>config/config.yaml</code>（或对应的设置页），然后重启容器。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/api/config" target="_blank" rel="noopener">原始 JSON</a>
+  </div>
+</div>
+
+<div class="grid">
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>路径与图库</h2></div>
+    <div class="kv">
+      <div><span>图库根目录</span><span class="mono">{{ info.library_root }}</span></div>
+      <div><span>密码条数</span>{{ passwords }} 条</div>
+      <div><span>代理</span><span class="mono">{{ info.proxy or '（未设置）' }}</span></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>作者识别</h2></div>
+    <div class="kv">
+      <div><span>规则条数</span>{{ info.patterns|length }} 条</div>
+      <div><span>规则名</span>{{ info.patterns|join('、') }}</div>
+      <div><span>库内匹配</span>{{ '开启' if info.library_match else '关闭' }}
+        {% if info.library_match %}（≥ {{ info.library_min_score }} 分才自动采用）{% endif %}</div>
+      <div><span>相似度阈值</span>{{ info.fuzzy_threshold }}</div>
+      <div><span>自动采用相似目录</span>{{ '是' if info.auto_use_fuzzy else '否（只提示）' }}</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>大模型</h2></div>
+    <div class="kv">
+      <div><span>状态</span>{{ '已启用' if info.llm_enabled else '未启用' }}</div>
+      <div><span>模型</span><span class="mono">{{ info.llm_model or '-' }}</span></div>
+      <div><span>今日调用</span>{{ info.llm_calls_today }} / {{ info.llm_daily_limit }}</div>
+      <div><span>密钥来源</span>{{ info.llm_key_source }}</div>
+      <div><span>密钥文件</span><span class="mono">{{ info.llm_key_file }}</span></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>链接抓取</h2></div>
+    <div class="kv">
+      <div><span>状态</span>{{ '开启' if info.linkgrab_enabled else '关闭' }}</div>
+      <div><span>单链接上限</span>{{ info.linkgrab_max_images }} 张</div>
+      <div><span>说明</span>发贴子链接给 bot，或 <span class="mono">/grab &lt;链接&gt;</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>config.yaml</h2><span class="spacer"></span>
+    <span class="chip">{{ raw.splitlines()|length }} 行</span></div>
+  <pre>{{ raw or '(读不到配置文件)' }}</pre>
+</section>
+{% endblock %}

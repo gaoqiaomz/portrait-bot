@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>任务 #42 · Portrait Bot</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="shell topbar-in">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">P</span><span>Portrait Bot</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/" class="on">任务看板</a>
+      <a href="/rules" class="">规则试算</a>
+      <a href="/passwords" class="">密码本</a>
+      <a href="/llm" class="">大模型</a>
+      <a href="/update" class="">更新</a>
+      <a href="/config" class="">配置</a>
+    </nav>
+    <div class="topbar-side">
+      <span class="dot d-ok" aria-hidden="true"></span><span>运行中</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="shell">
+
+<div class="page-head">
+  <div style="min-width:0">
+    <p class="hint"><a href="/">← 返回看板</a></p>
+    <h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="mono dim" style="font-size:15px">#42</span>
+      <span style="word-break:break-all">示例作者C NO.075 万圣节假小子僵尸 140P</span>
+      <span class="badge s-run">解压中</span>
+    </h1>
+    <p class="lede">
+      1.0GB · 示例作者C
+       · 解压中
+    </p>
+  </div>
+  <div class="page-actions">
+    
+    <button class="btn" onclick="act('retry')" type="button">重新处理</button>
+    <button class="btn danger" onclick="act('delete')" type="button">删除记录</button>
+  </div>
+</div>
+
+<div class="banner ok" id="msg" style="display:none"></div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>进度</h2>
+    <span class="spacer"></span>
+    <span class="chip">当前 <b>61%</b></span>
+  </div>
+  <div class="steps">
+    
+    
+    <div class="step is-done">
+      <span class="step-dot"></span>
+      <span class="step-name">下载</span>
+    </div>
+    
+    
+    <div class="step is-now">
+      <span class="step-dot"></span>
+      <span class="step-name">解压</span>
+    </div>
+    
+    
+    <div class="step ">
+      <span class="step-dot"></span>
+      <span class="step-name">识别作者</span>
+    </div>
+    
+    
+    <div class="step ">
+      <span class="step-dot"></span>
+      <span class="step-name">归档</span>
+    </div>
+    
+  </div>
+  
+  <div class="track" style="max-width:none;margin-top:14px"><i style="width:61%"></i></div>
+  
+  
+</section>
+
+<div class="grid" style="margin-top:14px">
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>文件</h2></div>
+    <div class="kv">
+      <div><span>文件名</span><span class="mono">示例作者C NO.075 万圣节假小子僵尸 140P</span></div>
+      <div><span>大小</span>1.0GB</div>
+      <div><span>来源</span>tg</div>
+      <div><span>命中密码</span>无密码</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>归档</h2></div>
+    <div class="kv">
+      <div><span>识别作者</span>示例作者C</div>
+      <div><span>归档位置</span><span class="mono">-</span></div>
+      <div><span>阶段</span>解压中</div>
+      <div><span>创建 / 更新</span>11-25 17:46:40 · 11-25 18:36:40</div>
+      
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>人工处理</h2><span class="spacer"></span>
+    <span class="hint">写错字也行，会按相似度复用已有目录</span>
+  </div>
+  <div class="inline" style="width:100%">
+    <input type="text" id="author" placeholder="正确的作者名，例如 示例作者B" style="flex:1 1 240px"
+           value="示例作者C">
+    <button class="btn pri" onclick="setAuthor()" type="button">按此作者归档</button>
+  </div>
+  <div class="hint mt">用已解压的内容重新归档，不会重新下载。</div>
+</section>
+
+<div class="grid" style="margin-top:14px">
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>日志</h2><span class="spacer"></span>
+      <span class="chip">4 行</span></div>
+    <pre id="log">[13:04:01] 开始下载
+[13:04:40] 下载完成：1.1GB
+[13:04:41] 尝试解压（unrar / 无密码）
+[13:05:02] 解压完成（密码命中，140 个文件）
+</pre>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>解压内容</h2><span class="spacer"></span>
+      <span class="chip">2 个文件</span></div>
+    <pre>pack/img001.jpg
+pack/img002.jpg
+</pre>
+  </section>
+</div>
+
+</main>
+
+<footer class="foot">
+  Portrait Bot · 图库 <code>/library</code>
+  · 压缩包、分卷、贴子链接都从这里归档
+</footer>
+
+
+<script>
+const tid = 42;
+const msgBox = document.getElementById('msg');
+function show(text, ok){
+  msgBox.style.display = '';
+  msgBox.className = 'banner ' + (ok === false ? 'err' : (ok === true ? 'ok' : 'warn'));
+  msgBox.textContent = (ok === true ? '已完成：' : ok === false ? '失败：' : '') + text;
+  if(ok) setTimeout(() => { msgBox.style.display = 'none'; }, 4000);
+}
+async function call(kind, body){
+  try{
+    const r = await fetch(`/api/task/${tid}/${kind}`, {method:'POST', body: body || undefined, credentials:'same-origin'});
+    if(r.status === 401){ show('登录已过期，请刷新页面', false); return null; }
+    return await r.json().catch(() => ({ok:false, info:'返回内容无法解析'}));
+  }catch(e){ show('请求失败：' + e, false); return null; }
+}
+async function act(kind){
+  if(kind === 'delete' && !confirm('删除这条任务记录？已归档的文件不会被删。')) return;
+  const d = await call(kind);
+  if(!d) return;
+  show(d.info, d.ok);
+  if(d.ok) setTimeout(() => location.reload(), 900);
+}
+async function setAuthor(){
+  const name = document.getElementById('author').value.trim();
+  if(!name){ show('请先填写作者名', false); return; }
+  const fd = new FormData(); fd.append('author', name);
+  const d = await call('author', fd);
+  if(!d) return;
+  show(d.info, d.ok);
+  if(d.ok) setTimeout(() => location.reload(), 900);
+}
+document.getElementById('author').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); setAuthor(); }
+});
+document.querySelectorAll('[data-copy]').forEach(b => {
+  b.addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(b.dataset.copy); show('路径已复制到剪贴板', true); }
+    catch(_){ show('复制失败，请手动选中', false); }
+  });
+});
+const logEl = document.getElementById('log');
+if(logEl) logEl.scrollTop = logEl.scrollHeight;
+</script>
+
+</body>
+</html>

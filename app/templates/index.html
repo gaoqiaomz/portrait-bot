@@ -1,0 +1,426 @@
+{% extends "base.html" %}
+{% block title %}任务看板 · Portrait Bot{% endblock %}
+{% block nav_home %}on{% endblock %}
+
+{% set DOT = {'done':'d-ok','failed':'d-err','waiting':'d-wait','waiting_volumes':'d-wait',
+              'collecting':'d-wait','skipped':'d-idle','merged':'d-idle','queued':'d-run',
+              'downloading':'d-run','extracting':'d-run','organizing':'d-run'} %}
+{% set WORD = {'done':'已完成','failed':'失败','waiting':'等待确认作者','waiting_volumes':'等待分卷',
+               'collecting':'收集中','skipped':'已跳过','merged':'已并入','queued':'排队中',
+               'downloading':'下载中','extracting':'解压中','organizing':'归档中'} %}
+{% set n_all  = stats.total or 0 %}
+{% set n_done = stats.done or 0 %}
+{% set n_run  = (stats.downloading or 0) + (stats.extracting or 0) + (stats.organizing or 0) + (stats.queued or 0) %}
+{% set n_wait = (stats.waiting or 0) + (stats.waiting_volumes or 0) + (stats.collecting or 0) %}
+{% set n_err  = stats.failed or 0 %}
+{% set todo   = tasks | selectattr('status','in',['waiting','failed']) | list %}
+{% set done   = tasks | selectattr('status','equalto','done') | list %}
+{% set base   = n_all if n_all > 0 else 1 %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>任务看板</h1>
+    <p class="lede">
+      {% if todo %}有 {{ todo|length }} 件事在等你处理，其余会自动跑完。{% else %}没有待办，队列会自己跑完。{% endif %}
+      最近一次刷新 <span class="mono" id="seenAt">刚刚</span>
+    </p>
+  </div>
+  <div class="page-actions">
+    <button class="btn" id="denseBtn" type="button" aria-pressed="false">紧凑显示</button>
+    <button class="btn pri" id="refreshBtn" type="button">刷新</button>
+  </div>
+</div>
+
+{% if env and (not env.mkdir_ok or not env.mounted) %}
+<div class="banner err" role="alert">
+  <div>
+    <b>图库不可写</b> · <code>{{ env.host }}</code><br>
+    容器内进程 uid={{ env.uid }} gid={{ env.gid }}，目录属主 {{ env.owner or '未知' }}，
+    挂载点={{ env.mounted }}。{{ env.detail }}
+    <details class="mt">
+      <summary class="hint">在 NAS 上执行这几条修复</summary>
+      <pre class="mt">chown {{ env.uid }}:{{ env.gid }} '{{ env.host }}'
+setfacl -m u:{{ env.uid }}:rwx '{{ env.host }}'
+stat -c '%d:%i %n' '{{ env.host }}'
+docker exec portrait-bot stat -c '%d:%i %n' /library</pre>
+    </details>
+  </div>
+</div>
+{% endif %}
+
+<section class="card queue" aria-label="队列概览">
+  <div>
+    <div class="queue-num"><b id="nTotal">{{ n_all }}</b><span>个任务</span></div>
+    <div class="queue-bar" role="img" aria-label="完成 {{ n_done }}、在跑 {{ n_run }}、等待 {{ n_wait }}、失败 {{ n_err }}">
+      <i class="q-done" style="width:{{ (n_done / base * 100) | round(1) }}%"></i>
+      <i class="q-run"  style="width:{{ (n_run  / base * 100) | round(1) }}%"></i>
+      <i class="q-wait" style="width:{{ (n_wait / base * 100) | round(1) }}%"></i>
+      <i class="q-err"  style="width:{{ (n_err  / base * 100) | round(1) }}%"></i>
+    </div>
+    <div class="readouts">
+      <div class="readout"><b><span class="dot d-ok"></span><span id="nDone">{{ n_done }}</span></b><span>已完成</span></div>
+      <div class="readout"><b><span class="dot d-run"></span><span id="nRun">{{ n_run }}</span></b><span>在跑</span></div>
+      <div class="readout"><b><span class="dot d-wait"></span><span id="nWait">{{ n_wait }}</span></b><span>等待</span></div>
+      <div class="readout"><b><span class="dot d-err"></span><span id="nErr">{{ n_err }}</span></b><span>失败</span></div>
+    </div>
+  </div>
+  <div class="sub" style="text-align:right;max-width:22ch">
+    图库 <span class="mono">{{ cfg.library_root }}</span><br>
+    归档后原包留在 <span class="mono">_archives</span>
+  </div>
+</section>
+
+{% if todo %}
+<section class="card todo" aria-label="需要你处理">
+  <h2>需要你处理 <span class="count">{{ todo|length }}</span></h2>
+  {% for t in todo[:6] %}
+  <div class="todo-item">
+    <span class="todo-flag {{ 'flag-err' if t.status == 'failed' else 'flag-wait' }}">
+      {{ '失败' if t.status == 'failed' else '待确认' }}
+    </span>
+    <div style="min-width:0">
+      <div class="todo-name">{{ t.file_name }}</div>
+      <div class="todo-why">
+        #{{ t.id }} ·
+        {% if t.status == 'failed' %}{{ (t.error or t.stage or '归档失败')|replace('\n',' ')|truncate(64) }}
+        {% else %}{{ (t.author_note or '作者需要你确认')|replace('\n',' ')|truncate(64) }}{% endif %}
+      </div>
+    </div>
+    {% if t.status == 'waiting' %}
+    <a class="btn sm pri" href="/task/{{ t.id }}">填作者</a>
+    {% else %}
+    <button class="btn sm" data-act="retry" data-id="{{ t.id }}">重新处理</button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="toolbar">
+  <div class="seg" id="seg" role="group" aria-label="按状态筛选">
+    <button type="button" data-st="all" class="on">全部</button>
+    <button type="button" data-st="run">在跑</button>
+    <button type="button" data-st="todo">待办</button>
+    <button type="button" data-st="done">已完成</button>
+    <button type="button" data-st="failed">失败</button>
+  </div>
+  <input type="text" class="search" id="q" placeholder="搜索文件名或作者" aria-label="搜索文件名或作者">
+</div>
+
+<div class="columns">
+  <div>
+    <div class="list" id="rows">
+      {% for t in tasks %}
+      {% set st = t.status %}
+      <div class="row {{ 'is-fail' if st == 'failed' else ('is-todo' if st in ('waiting','waiting_volumes','collecting') else '') }}"
+           data-id="{{ t.id }}" data-status="{{ st }}"
+           data-name="{{ t.file_name }}" data-author="{{ t.author or '' }}">
+        <span class="dot {{ DOT.get(st,'d-idle') }}" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/{{ t.id }}">{{ t.file_name }}</a></div>
+          <div class="row-meta">
+            <span class="mono">#{{ t.id }}</span>
+            <span>{{ t.author or '未识别作者' }}</span>
+            <span>{{ t.file_size|hsize }}</span>
+            <span>{{ WORD.get(st, st) }}{% if t.stage and st not in ('done','failed') %} · {{ t.stage }}{% endif %}</span>
+            {% if t.vol_parts and st in ('collecting','waiting_volumes') %}<span>已收 {{ t.vol_parts }} 卷</span>{% endif %}
+          </div>
+          {% if t.progress and st not in ('done','failed','skipped','merged','waiting') %}
+          <div class="track"><i style="width:{{ t.progress }}%"></i></div>
+          {% endif %}
+        </div>
+        <div class="row-actions">
+          {% if st == 'waiting' %}
+          <a class="btn sm pri" href="/task/{{ t.id }}">填作者</a>
+          {% elif st in ('failed','skipped','waiting_volumes','collecting') %}
+          <button class="btn sm" data-act="retry" data-id="{{ t.id }}">重新处理</button>
+          {% endif %}
+          {% if t.target_path %}
+          <button class="btn sm ghost" data-copy="{{ t.target_path }}">复制路径</button>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="empty" id="emptyBox" {% if tasks %}style="display:none"{% endif %}>
+        <b>还没有任务</b>
+        在 Telegram 里把压缩包发给 bot，或直接发一个「标题+图片」的贴子链接。
+      </div>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="card side-card">
+      <div class="card-head"><h2>系统状态</h2></div>
+      <div class="status-list">
+        <div><span class="dot {{ 'd-ok' if env.mkdir_ok else 'd-err' }}"></span>图库
+          <span class="v">{{ '可写' if env.mkdir_ok else '不可写' }}</span></div>
+        <div><span class="dot {{ 'd-ok' if env.mounted else 'd-wait' }}"></span>挂载
+          <span class="v">{{ '正常' if env.mounted else '不是挂载点' }}</span></div>
+        <div><span class="dot d-ok"></span>Telegram
+          <span class="v">已连接</span></div>
+        <div><span class="dot {{ 'd-ok' if cfg.get('linkgrab.enabled', true) else 'd-idle' }}"></span>链接抓取
+          <span class="v">{{ '开启' if cfg.get('linkgrab.enabled', true) else '关闭' }}</span></div>
+        <div><span class="dot {{ 'd-ok' if cfg.get('llm.enabled', false) else 'd-idle' }}"></span>大模型
+          <span class="v">{{ '开启' if cfg.get('llm.enabled', false) else '关闭' }}</span></div>
+      </div>
+    </div>
+
+    <div class="card side-card">
+      <div class="card-head"><h2>最近归档</h2><span class="spacer"></span><a class="hint" href="/">全部</a></div>
+      <div class="recent">
+        {% for t in done[:5] %}
+        <div>
+          <a href="/task/{{ t.id }}">{{ t.author or '未识别作者' }}</a>
+          <div class="p">{{ (t.target_path or t.file_name)|replace(cfg.library_root ~ '/', '') }}</div>
+        </div>
+        {% endfor %}
+        {% if not done %}<div class="hint">还没有完成的任务。</div>{% endif %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const DOT = {{ DOT|tojson }}, WORD = {{ WORD|tojson }};
+  const list = document.getElementById('rows'), q = document.getElementById('q');
+  const empty = document.getElementById('emptyBox');
+  let filter = {st:'all', kw:''};
+
+  function toast(msg, kind){
+    let el = document.querySelector('.toast');
+    if(!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = 'toast show ' + (kind || '');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 2600);
+  }
+
+  function applyFilter(){
+    let shown = 0;
+    list.querySelectorAll('.row').forEach(r => {
+      const st = r.dataset.status;
+      const okSt = filter.st === 'all'
+        || (filter.st === 'run' && ['queued','downloading','extracting','organizing'].includes(st))
+        || (filter.st === 'todo' && ['waiting','waiting_volumes','collecting'].includes(st))
+        || (filter.st === 'done' && st === 'done')
+        || (filter.st === 'failed' && st === 'failed');
+      const kw = filter.kw.trim().toLowerCase();
+      const okKw = !kw || (r.dataset.name || '').toLowerCase().includes(kw)
+                        || (r.dataset.author || '').toLowerCase().includes(kw);
+      const show = okSt && okKw;
+      r.style.display = show ? '' : 'none';
+      if(show) shown++;
+    });
+    if(shown === 0 && list.querySelector('.row')){
+      empty.style.display = '';
+      empty.innerHTML = '<b>没有符合条件的任务</b>换个筛选或清空搜索试试。';
+    } else if(shown === 0){
+      empty.style.display = '';
+      empty.innerHTML = '<b>还没有任务</b>在 Telegram 里把压缩包发给 bot，或直接发一个「标题+图片」的贴子链接。';
+    } else {
+      empty.style.display = 'none';
+    }
+  }
+
+  function setStats(s){
+    const run = (s.downloading||0)+(s.extracting||0)+(s.organizing||0)+(s.queued||0);
+    const wait = (s.waiting||0)+(s.waiting_volumes||0)+(s.collecting||0);
+    document.getElementById('nTotal').textContent = s.total || 0;
+    document.getElementById('nDone').textContent = s.done || 0;
+    document.getElementById('nRun').textContent = run;
+    document.getElementById('nWait').textContent = wait;
+    document.getElementById('nErr').textContent = s.failed || 0;
+    const base = Math.max(s.total || 0, 1);
+    const bar = document.querySelector('.queue-bar i');
+    const segs = document.querySelectorAll('.queue-bar i');
+    if(segs.length === 4){
+      segs[0].style.width = ((s.done||0)/base*100).toFixed(1) + '%';
+      segs[1].style.width = (run/base*100).toFixed(1) + '%';
+      segs[2].style.width = (wait/base*100).toFixed(1) + '%';
+      segs[3].style.width = ((s.failed||0)/base*100).toFixed(1) + '%';
+    }
+  }
+
+  function metaText(t){
+    const bits = ['#' + t.id, t.author || '未识别作者', t.size_h];
+    let st = WORD[t.status] || t.status;
+    if(t.stage && !['done','failed'].includes(t.status)) st += ' · ' + t.stage;
+    bits.push(st);
+    if(t.vol_parts && ['collecting','waiting_volumes'].includes(t.status)) bits.push('已收 ' + t.vol_parts + ' 卷');
+    return bits;
+  }
+
+  function patch(tasks){
+    const ids = tasks.map(t => String(t.id));
+    const cur = [...list.querySelectorAll('.row')].map(r => r.dataset.id);
+    const sameOrder = ids.length === cur.length && ids.every((v,i) => v === cur[i]);
+    if(!sameOrder){
+      const frag = document.createDocumentFragment();
+      tasks.forEach(t => frag.appendChild(buildRow(t)));
+      list.querySelectorAll('.row').forEach(r => r.remove());
+      list.insertBefore(frag, empty);
+      applyFilter();
+      return;
+    }
+    tasks.forEach(t => {
+      const r = list.querySelector('.row[data-id="' + t.id + '"]');
+      if(!r) return;
+      r.dataset.status = t.status; r.dataset.name = t.file_name || ''; r.dataset.author = t.author || '';
+      const dot = r.querySelector('.dot');
+      dot.className = 'dot ' + (DOT[t.status] || 'd-idle');
+      r.classList.toggle('is-fail', t.status === 'failed');
+      r.classList.toggle('is-todo', ['waiting','waiting_volumes','collecting'].includes(t.status));
+      const meta = r.querySelector('.row-meta');
+      // 只在内容真的变了才重写：每 5 秒无脑 innerHTML 会把手指下面那个节点换掉，
+      // 触摸端会出现「按下去了但 click 没触发」的假死感
+      const sig = metaText(t).join('|');
+      if(meta.dataset.sig !== sig){
+        meta.dataset.sig = sig;
+        meta.innerHTML = metaText(t).map(x => '<span>' + esc(x) + '</span>').join('');
+      }
+      const bar = r.querySelector('.track i');
+      if(bar && t.progress != null && bar.style.width !== t.progress + '%'){
+        bar.style.width = t.progress + '%';
+      }
+    });
+    applyFilter();
+  }
+
+  function buildRow(t){
+    const d = document.createElement('div');
+    d.className = 'row' + (t.status === 'failed' ? ' is-fail'
+      : (['waiting','waiting_volumes','collecting'].includes(t.status) ? ' is-todo' : ''));
+    d.dataset.id = t.id; d.dataset.status = t.status;
+    d.dataset.name = t.file_name || ''; d.dataset.author = t.author || '';
+    const actions = [];
+    if(t.status === 'waiting') actions.push('<a class="btn sm pri" href="/task/' + t.id + '">填作者</a>');
+    else if(['failed','skipped','waiting_volumes','collecting'].includes(t.status))
+      actions.push('<button class="btn sm" data-act="retry" data-id="' + t.id + '">重新处理</button>');
+    if(t.target_path) actions.push('<button class="btn sm ghost" data-copy="' + esc(t.target_path) + '">复制路径</button>');
+    d.innerHTML =
+      '<span class="dot ' + (DOT[t.status] || 'd-idle') + '"></span>' +
+      '<div class="row-main"><div class="row-title"><a href="/task/' + t.id + '">' + esc(t.file_name) + '</a></div>' +
+      '<div class="row-meta">' + metaText(t).map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' +
+      (t.progress && !['done','failed','skipped','merged','waiting'].includes(t.status)
+        ? '<div class="track"><i style="width:' + t.progress + '%"></i></div>' : '') +
+      '</div><div class="row-actions">' + actions.join('') + '</div>';
+    return d;
+  }
+
+  function esc(s){return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+  let authWarned = false, paused = false;
+  async function tick(){
+    if(paused || document.hidden) return;
+    try{
+      const r = await fetch('/api/tasks?limit=80', {credentials:'same-origin'});
+      if(r.status === 401){
+        if(!authWarned){ authWarned = true; toast('登录已过期，刷新页面即可', 'err'); }
+        return;
+      }
+      const d = await r.json();
+      if(!d.tasks) return;
+      patch(d.tasks);
+      setStats(d.stats || {});
+      document.getElementById('seenAt').textContent = '刚刚';
+    }catch(e){}
+  }
+
+  // 事件绑在 document 上而不是 #rows：
+  // 「需要你处理」卡片在列表之外，绑在列表上时它的「重新处理」点了没有任何反应
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    const copy = e.target.closest('[data-copy]');
+    if(copy){
+      try{ await navigator.clipboard.writeText(copy.dataset.copy); toast('路径已复制', 'ok'); }
+      catch(_){ toast('复制失败，手动选中吧', 'err'); }
+      return;
+    }
+    if(!btn) return;
+    const id = btn.dataset.id, act = btn.dataset.act;
+    btn.disabled = true; const old = btn.textContent; btn.textContent = '处理中…';
+    try{
+      const r = await fetch('/api/task/' + id + '/' + act, {method:'POST', credentials:'same-origin'});
+      const d = await r.json().catch(() => ({ok:false, info:'返回内容无法解析'}));
+      toast(d.info || (d.ok ? '已提交' : '失败'), d.ok ? 'ok' : 'err');
+      if(d.ok && act === 'retry'){
+        const row = list.querySelector('.row[data-id="' + id + '"]');
+        if(row){
+          row.dataset.status = 'queued';
+          row.querySelector('.dot').className = 'dot d-run';
+          row.querySelector('.row-actions').innerHTML = '';
+        }
+        const item = btn.closest('.todo-item');
+        if(item){
+          const card = item.closest('.todo');
+          item.remove();
+          const left = card ? card.querySelectorAll('.todo-item').length : 0;
+          const cnt = card ? card.querySelector('.count') : null;
+          if(cnt) cnt.textContent = left;
+          if(card && left === 0) card.remove();
+        }
+        setTimeout(tick, 700);
+      } else if(d.ok){
+        setTimeout(tick, 700);
+      }
+    }catch(err){ toast('请求失败：' + err, 'err'); }
+    btn.disabled = false; btn.textContent = old;
+  });
+
+  document.getElementById('seg').addEventListener('click', e => {
+    const b = e.target.closest('button[data-st]');
+    if(!b) return;
+    document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b));
+    filter.st = b.dataset.st;
+    syncUrl(); applyFilter();
+  });
+
+  let qt = null;
+  q.addEventListener('input', () => {
+    clearTimeout(qt);
+    qt = setTimeout(() => { filter.kw = q.value; syncUrl(); applyFilter(); }, 180);
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key === '/' && document.activeElement !== q){ e.preventDefault(); q.focus(); }
+    if(e.key === 'Escape' && document.activeElement === q){ q.value = ''; filter.kw = ''; applyFilter(); }
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', () => { tick(); toast('已刷新', 'ok'); });
+  const denseBtn = document.getElementById('denseBtn');
+  const denseKey = 'pb_dense';
+  function setDense(on){
+    list.classList.toggle('dense', on);
+    denseBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    denseBtn.textContent = on ? '标准显示' : '紧凑显示';
+    try{ localStorage.setItem(denseKey, on ? '1' : '0'); }catch(_){}
+  }
+  denseBtn.addEventListener('click', () => setDense(!list.classList.contains('dense')));
+  try{ if(localStorage.getItem(denseKey) === '1') setDense(true); }catch(_){}
+
+  function syncUrl(){
+    const p = new URLSearchParams();
+    if(filter.st !== 'all') p.set('st', filter.st);
+    if(filter.kw) p.set('q', filter.kw);
+    const s = p.toString();
+    history.replaceState(null, '', s ? '?' + s : location.pathname);
+  }
+  (function initFromUrl(){
+    const p = new URLSearchParams(location.search);
+    const st = p.get('st'), kw = p.get('q') || '';
+    if(kw){ q.value = kw; filter.kw = kw; }
+    if(st){
+      const b = document.querySelector('#seg button[data-st="' + st + '"]');
+      if(b){ document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); filter.st = st; }
+    }
+    applyFilter();
+  })();
+
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) tick(); });
+  setInterval(tick, 5000);
+})();
+</script>
+{% endblock %}

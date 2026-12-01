@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}任务 #{{ task.id }} · Portrait Bot{% endblock %}
+{% block nav_home %}on{% endblock %}
+
+{% set st = status %}
+{% set step = 0 %}
+{% if st in ('queued','downloading') %}{% set step = 1 %}
+{% elif st == 'extracting' %}{% set step = 2 %}
+{% elif st in ('organizing','waiting','waiting_volumes','collecting') %}{% set step = 3 %}
+{% elif st == 'done' %}{% set step = 4 %}
+{% elif st == 'failed' %}{% set step = 2 %}
+{% endif %}
+
+{% block content %}
+<div class="page-head">
+  <div style="min-width:0">
+    <p class="hint"><a href="/">← 返回看板</a></p>
+    <h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="mono dim" style="font-size:15px">#{{ task.id }}</span>
+      <span style="word-break:break-all">{{ task.file_name }}</span>
+      <span class="badge {{ {'done':'s-done','failed':'s-failed','waiting':'s-waiting',
+        'waiting_volumes':'s-waiting','collecting':'s-waiting','skipped':'s-skipped',
+        'merged':'s-skipped','queued':'s-queued'}.get(st,'s-run') }}">{{ status_label.get(st, st) }}</span>
+    </h1>
+    <p class="lede">
+      {{ task.file_size|hsize }} · {{ task.author or '作者未识别' }}
+      {% if task.stage %} · {{ task.stage }}{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    {% if task.target_path %}<button class="btn" data-copy="{{ task.target_path }}" type="button">复制路径</button>{% endif %}
+    {% if st not in ('downloading','extracting','organizing','merged') %}
+    <button class="btn" onclick="act('retry')" type="button">重新处理</button>
+    {% endif %}
+    <button class="btn danger" onclick="act('delete')" type="button">删除记录</button>
+  </div>
+</div>
+
+<div class="banner ok" id="msg" style="display:none"></div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>进度</h2>
+    <span class="spacer"></span>
+    {% if task.progress and st not in ('done','failed') %}<span class="chip">当前 <b>{{ task.progress }}%</b></span>{% endif %}
+  </div>
+  <div class="steps">
+    {% for name in ['下载','解压','识别作者','归档'] %}
+    {% set i = loop.index %}
+    <div class="step {{ 'is-done' if step > i else ('is-now' if step == i else '') }}">
+      <span class="step-dot"></span>
+      <span class="step-name">{{ name }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if task.progress and st in ('downloading','extracting') %}
+  <div class="track" style="max-width:none;margin-top:14px"><i style="width:{{ task.progress }}%"></i></div>
+  {% endif %}
+  {% if task.error %}
+  <div class="banner err mt" style="margin-bottom:0;white-space:pre-wrap">
+    <div><b>错误</b><br>{{ task.error }}</div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid" style="margin-top:14px">
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>文件</h2></div>
+    <div class="kv">
+      <div><span>文件名</span><span class="mono">{{ task.file_name }}</span></div>
+      <div><span>大小</span>{{ task.file_size|hsize }}</div>
+      <div><span>来源</span>{{ task.source }}</div>
+      <div><span>命中密码</span>{{ '无密码' if task.password == '' else (task.password or '-') }}</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>归档</h2></div>
+    <div class="kv">
+      <div><span>识别作者</span>{{ task.author or '-' }}</div>
+      <div><span>归档位置</span><span class="mono">{{ task.target_path or '-' }}</span></div>
+      <div><span>阶段</span>{{ task.stage or '-' }}</div>
+      <div><span>创建 / 更新</span>{{ task.created_at|ts }} · {{ task.updated_at|ts }}</div>
+      {% if task.author_note %}<div><span>备注</span>{{ task.author_note }}</div>{% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>人工指定作者</h2><span class="spacer"></span>
+    {% if task.author_locked %}<span class="chip">已人工指定</span>{% endif %}
+  </div>
+  <div class="inline" style="width:100%">
+    <input type="text" id="author" placeholder="正确的作者名，例如 某作者" style="flex:1 1 240px"
+           value="{{ task.author or '' }}">
+    <button class="btn pri" onclick="setAuthor()" type="button" id="authorBtn">
+      {% if st == 'done' %}改归档到这个作者{% elif st in ('waiting','failed','skipped','cancelled') %}按此作者归档{% else %}指定作者{% endif %}
+    </button>
+  </div>
+  <div class="hint mt">
+    {% if st == 'done' %}
+      已归档的任务改作者，只会把目录搬到新作者下，不会重新下载或解压。
+    {% elif st in ('waiting','failed','skipped','cancelled') %}
+      有解压内容就直接重新归档；解压内容已被清理的话会重新排队处理。
+    {% elif st in ('downloading','extracting','organizing') %}
+      任务正在跑，现在填的名字会在归档阶段直接生效，不用等它跑完再改。
+    {% elif st == 'merged' %}
+      这个任务已并入别的任务，请到主任务上指定作者。
+    {% else %}
+      先记下作者，轮到它处理时直接归档到这里，不会再自动识别。
+    {% endif %}
+    库里没有同名目录时会新建；名字写错字不会自动改成相近目录。
+  </div>
+</section>
+
+<div class="grid" style="margin-top:14px">
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>日志</h2><span class="spacer"></span>
+      <span class="chip">{{ logs|length }} 行</span></div>
+    <pre id="log">{% for l in logs %}{{ l.line }}
+{% endfor %}{% if not logs %}(暂无日志){% endif %}</pre>
+  </section>
+
+  <section class="card" style="margin-top:0">
+    <div class="card-head"><h2>解压内容</h2><span class="spacer"></span>
+      <span class="chip">{{ files|length }} 个文件</span></div>
+    <pre>{% for f, sz in files %}{{ f }}
+{% endfor %}{% if not files %}(已清理或尚未解压){% endif %}</pre>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const tid = {{ task.id }};
+const msgBox = document.getElementById('msg');
+function show(text, ok){
+  msgBox.style.display = '';
+  msgBox.className = 'banner ' + (ok === false ? 'err' : (ok === true ? 'ok' : 'warn'));
+  msgBox.textContent = (ok === true ? '已完成：' : ok === false ? '失败：' : '') + text;
+  if(ok) setTimeout(() => { msgBox.style.display = 'none'; }, 4000);
+}
+async function call(kind, body){
+  try{
+    const r = await fetch(`/api/task/${tid}/${kind}`, {method:'POST', body: body || undefined, credentials:'same-origin'});
+    if(r.status === 401){ show('登录已过期，请刷新页面', false); return null; }
+    return await r.json().catch(() => ({ok:false, info:'返回内容无法解析'}));
+  }catch(e){ show('请求失败：' + e, false); return null; }
+}
+async function act(kind){
+  if(kind === 'delete' && !confirm('删除这条任务记录？已归档的文件不会被删。')) return;
+  const d = await call(kind);
+  if(!d) return;
+  show(d.info, d.ok);
+  if(d.ok) setTimeout(() => location.reload(), 900);
+}
+async function setAuthor(){
+  const input = document.getElementById('author');
+  const btn = document.getElementById('authorBtn');
+  const name = input.value.trim();
+  if(!name){ show('请先填写作者名', false); return; }
+  if(btn.disabled) return;                 // 连点两下不要再发一次请求
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '处理中…';
+  const fd = new FormData(); fd.append('author', name);
+  const d = await call('author', fd);
+  btn.disabled = false;
+  btn.textContent = label;
+  if(!d) return;
+  show(d.info, !!d.ok);
+  if(d.ok) setTimeout(() => location.reload(), d.action === 'deferred' ? 1200 : 800);
+}
+document.getElementById('author').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); setAuthor(); }
+});
+document.querySelectorAll('[data-copy]').forEach(b => {
+  b.addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(b.dataset.copy); show('路径已复制到剪贴板', true); }
+    catch(_){ show('复制失败，请手动选中', false); }
+  });
+});
+const logEl = document.getElementById('log');
+if(logEl) logEl.scrollTop = logEl.scrollHeight;
+</script>
+{% endblock %}

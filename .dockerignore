@@ -1,0 +1,9 @@
+_selftest/
+data/
+config/config.yaml.bak
+*.pyc
+__pycache__/
+.git
+.DS_Store
+*.db
+*.session

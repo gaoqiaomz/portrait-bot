@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>任务看板 · Portrait Bot</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="shell topbar-in">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">P</span><span>Portrait Bot</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/" class="on">任务看板</a>
+      <a href="/rules" class="">规则试算</a>
+      <a href="/passwords" class="">密码本</a>
+      <a href="/llm" class="">大模型</a>
+      <a href="/update" class="">更新</a>
+      <a href="/config" class="">配置</a>
+    </nav>
+    <div class="topbar-side">
+      <span class="dot d-ok" aria-hidden="true"></span><span>运行中</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="shell">
+
+<div class="page-head">
+  <div>
+    <h1>任务看板</h1>
+    <p class="lede">
+      有 2 件事在等你处理，其余会自动跑完。
+      最近一次刷新 <span class="mono" id="seenAt">刚刚</span>
+    </p>
+  </div>
+  <div class="page-actions">
+    <button class="btn" id="denseBtn" type="button" aria-pressed="false">紧凑显示</button>
+    <button class="btn pri" id="refreshBtn" type="button">刷新</button>
+  </div>
+</div>
+
+
+
+<section class="card queue" aria-label="队列概览">
+  <div>
+    <div class="queue-num"><b id="nTotal">48</b><span>个任务</span></div>
+    <div class="queue-bar" role="img" aria-label="完成 41、在跑 3、等待 2、失败 3">
+      <i class="q-done" style="width:85.4%"></i>
+      <i class="q-run"  style="width:6.2%"></i>
+      <i class="q-wait" style="width:4.2%"></i>
+      <i class="q-err"  style="width:6.2%"></i>
+    </div>
+    <div class="readouts">
+      <div class="readout"><b><span class="dot d-ok"></span><span id="nDone">41</span></b><span>已完成</span></div>
+      <div class="readout"><b><span class="dot d-run"></span><span id="nRun">3</span></b><span>在跑</span></div>
+      <div class="readout"><b><span class="dot d-wait"></span><span id="nWait">2</span></b><span>等待</span></div>
+      <div class="readout"><b><span class="dot d-err"></span><span id="nErr">3</span></b><span>失败</span></div>
+    </div>
+  </div>
+  <div class="sub" style="text-align:right;max-width:22ch">
+    图库 <span class="mono">/library</span><br>
+    归档后原包留在 <span class="mono">_archives</span>
+  </div>
+</section>
+
+
+<section class="card todo" aria-label="需要你处理">
+  <h2>需要你处理 <span class="count">2</span></h2>
+  
+  <div class="todo-item">
+    <span class="todo-flag flag-wait">
+      待确认
+    </span>
+    <div style="min-width:0">
+      <div class="todo-name">示例作者A_旧名 - NO.062 幽灵娘 [87P2V].zip</div>
+      <div class="todo-why">
+        #44 ·
+        规则识别为「示例作者A_旧名」，但库里更像「示例作者A」
+      </div>
+    </div>
+    
+    <a class="btn sm pri" href="/task/44">填作者</a>
+    
+  </div>
+  
+  <div class="todo-item">
+    <span class="todo-flag flag-err">
+      失败
+    </span>
+    <div style="min-width:0">
+      <div class="todo-name">示例作者G 咋喵 呜潮 坎特雷拉 41P80MB.zip</div>
+      <div class="todo-why">
+        #38 ·
+        [Errno 13] Permission denied
+        
+      </div>
+    </div>
+    
+    <button class="btn sm" data-act="retry" data-id="38">重新处理</button>
+    
+  </div>
+  
+</section>
+
+
+<div class="toolbar">
+  <div class="seg" id="seg" role="group" aria-label="按状态筛选">
+    <button type="button" data-st="all" class="on">全部</button>
+    <button type="button" data-st="run">在跑</button>
+    <button type="button" data-st="todo">待办</button>
+    <button type="button" data-st="done">已完成</button>
+    <button type="button" data-st="failed">失败</button>
+  </div>
+  <input type="text" class="search" id="q" placeholder="搜索文件名或作者" aria-label="搜索文件名或作者">
+</div>
+
+<div class="columns">
+  <div>
+    <div class="list" id="rows">
+      
+      
+      <div class="row "
+           data-id="50" data-status="queued"
+           data-name="示例作者F 心动诊疗簿188P.rar" data-author="">
+        <span class="dot d-run" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/50">示例作者F 心动诊疗簿188P.rar</a></div>
+          <div class="row-meta">
+            <span class="mono">#50</span>
+            <span>未识别作者</span>
+            <span>2.7GB</span>
+            <span>排队中 · 分卷已齐（1 卷），开始处理</span>
+            
+          </div>
+          
+        </div>
+        <div class="row-actions">
+          
+          
+        </div>
+      </div>
+      
+      
+      <div class="row is-todo"
+           data-id="44" data-status="waiting"
+           data-name="示例作者A_旧名 - NO.062 幽灵娘 [87P2V].zip" data-author="示例作者A">
+        <span class="dot d-wait" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/44">示例作者A_旧名 - NO.062 幽灵娘 [87P2V].zip</a></div>
+          <div class="row-meta">
+            <span class="mono">#44</span>
+            <span>示例作者A</span>
+            <span>2.3GB</span>
+            <span>等待确认作者 · 等待确认作者</span>
+            
+          </div>
+          
+        </div>
+        <div class="row-actions">
+          
+          <a class="btn sm pri" href="/task/44">填作者</a>
+          
+          
+        </div>
+      </div>
+      
+      
+      <div class="row is-fail"
+           data-id="38" data-status="failed"
+           data-name="示例作者G 咋喵 呜潮 坎特雷拉 41P80MB.zip" data-author="示例作者G">
+        <span class="dot d-err" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/38">示例作者G 咋喵 呜潮 坎特雷拉 41P80MB.zip</a></div>
+          <div class="row-meta">
+            <span class="mono">#38</span>
+            <span>示例作者G</span>
+            <span>40.1MB</span>
+            <span>失败</span>
+            
+          </div>
+          
+        </div>
+        <div class="row-actions">
+          
+          <button class="btn sm" data-act="retry" data-id="38">重新处理</button>
+          
+          
+        </div>
+      </div>
+      
+      
+      <div class="row "
+           data-id="42" data-status="extracting"
+           data-name="示例作者C NO.075 140P" data-author="示例作者C">
+        <span class="dot d-run" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/42">示例作者C NO.075 140P</a></div>
+          <div class="row-meta">
+            <span class="mono">#42</span>
+            <span>示例作者C</span>
+            <span>1.0GB</span>
+            <span>解压中 · 解压中</span>
+            
+          </div>
+          
+          <div class="track"><i style="width:61%"></i></div>
+          
+        </div>
+        <div class="row-actions">
+          
+          
+        </div>
+      </div>
+      
+      
+      <div class="row "
+           data-id="41" data-status="done"
+           data-name="示例作者B NO.236 明日方舟 陈 旗袍.rar" data-author="示例作者B">
+        <span class="dot d-ok" aria-hidden="true"></span>
+        <div class="row-main">
+          <div class="row-title"><a href="/task/41">示例作者B NO.236 明日方舟 陈 旗袍.rar</a></div>
+          <div class="row-meta">
+            <span class="mono">#41</span>
+            <span>示例作者B</span>
+            <span>114.4MB</span>
+            <span>已完成</span>
+            
+          </div>
+          
+        </div>
+        <div class="row-actions">
+          
+          
+          <button class="btn sm ghost" data-copy="/library/示例作者B/NO.236 明日方舟">复制路径</button>
+          
+        </div>
+      </div>
+      
+      <div class="empty" id="emptyBox" style="display:none">
+        <b>还没有任务</b>
+        在 Telegram 里把压缩包发给 bot，或直接发一个「标题+图片」的贴子链接。
+      </div>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="card side-card">
+      <div class="card-head"><h2>系统状态</h2></div>
+      <div class="status-list">
+        <div><span class="dot d-ok"></span>图库
+          <span class="v">可写</span></div>
+        <div><span class="dot d-ok"></span>挂载
+          <span class="v">正常</span></div>
+        <div><span class="dot d-ok"></span>Telegram
+          <span class="v">已连接</span></div>
+        <div><span class="dot d-ok"></span>链接抓取
+          <span class="v">开启</span></div>
+        <div><span class="dot d-ok"></span>大模型
+          <span class="v">开启</span></div>
+      </div>
+    </div>
+
+    <div class="card side-card">
+      <div class="card-head"><h2>最近归档</h2><span class="spacer"></span><a class="hint" href="/">全部</a></div>
+      <div class="recent">
+        
+        <div>
+          <a href="/task/41">示例作者B</a>
+          <div class="p">示例作者B/NO.236 明日方舟</div>
+        </div>
+        
+        
+      </div>
+    </div>
+  </aside>
+</div>
+
+</main>
+
+<footer class="foot">
+  Portrait Bot · 图库 <code>/library</code>
+  · 压缩包、分卷、贴子链接都从这里归档
+</footer>
+
+
+<script>
+(function(){
+  const DOT = {"collecting": "d-wait", "done": "d-ok", "downloading": "d-run", "extracting": "d-run", "failed": "d-err", "merged": "d-idle", "organizing": "d-run", "queued": "d-run", "skipped": "d-idle", "waiting": "d-wait", "waiting_volumes": "d-wait"}, WORD = {"collecting": "\u6536\u96c6\u4e2d", "done": "\u5df2\u5b8c\u6210", "downloading": "\u4e0b\u8f7d\u4e2d", "extracting": "\u89e3\u538b\u4e2d", "failed": "\u5931\u8d25", "merged": "\u5df2\u5e76\u5165", "organizing": "\u5f52\u6863\u4e2d", "queued": "\u6392\u961f\u4e2d", "skipped": "\u5df2\u8df3\u8fc7", "waiting": "\u7b49\u5f85\u786e\u8ba4\u4f5c\u8005", "waiting_volumes": "\u7b49\u5f85\u5206\u5377"};
+  const list = document.getElementById('rows'), q = document.getElementById('q');
+  const empty = document.getElementById('emptyBox');
+  let filter = {st:'all', kw:''};
+
+  function toast(msg, kind){
+    let el = document.querySelector('.toast');
+    if(!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = 'toast show ' + (kind || '');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 2600);
+  }
+
+  function applyFilter(){
+    let shown = 0;
+    list.querySelectorAll('.row').forEach(r => {
+      const st = r.dataset.status;
+      const okSt = filter.st === 'all'
+        || (filter.st === 'run' && ['queued','downloading','extracting','organizing'].includes(st))
+        || (filter.st === 'todo' && ['waiting','waiting_volumes','collecting'].includes(st))
+        || (filter.st === 'done' && st === 'done')
+        || (filter.st === 'failed' && st === 'failed');
+      const kw = filter.kw.trim().toLowerCase();
+      const okKw = !kw || (r.dataset.name || '').toLowerCase().includes(kw)
+                        || (r.dataset.author || '').toLowerCase().includes(kw);
+      const show = okSt && okKw;
+      r.style.display = show ? '' : 'none';
+      if(show) shown++;
+    });
+    if(shown === 0 && list.querySelector('.row')){
+      empty.style.display = '';
+      empty.innerHTML = '<b>没有符合条件的任务</b>换个筛选或清空搜索试试。';
+    } else if(shown === 0){
+      empty.style.display = '';
+      empty.innerHTML = '<b>还没有任务</b>在 Telegram 里把压缩包发给 bot，或直接发一个「标题+图片」的贴子链接。';
+    } else {
+      empty.style.display = 'none';
+    }
+  }
+
+  function setStats(s){
+    const run = (s.downloading||0)+(s.extracting||0)+(s.organizing||0)+(s.queued||0);
+    const wait = (s.waiting||0)+(s.waiting_volumes||0)+(s.collecting||0);
+    document.getElementById('nTotal').textContent = s.total || 0;
+    document.getElementById('nDone').textContent = s.done || 0;
+    document.getElementById('nRun').textContent = run;
+    document.getElementById('nWait').textContent = wait;
+    document.getElementById('nErr').textContent = s.failed || 0;
+    const base = Math.max(s.total || 0, 1);
+    const bar = document.querySelector('.queue-bar i');
+    const segs = document.querySelectorAll('.queue-bar i');
+    if(segs.length === 4){
+      segs[0].style.width = ((s.done||0)/base*100).toFixed(1) + '%';
+      segs[1].style.width = (run/base*100).toFixed(1) + '%';
+      segs[2].style.width = (wait/base*100).toFixed(1) + '%';
+      segs[3].style.width = ((s.failed||0)/base*100).toFixed(1) + '%';
+    }
+  }
+
+  function metaText(t){
+    const bits = ['#' + t.id, t.author || '未识别作者', t.size_h];
+    let st = WORD[t.status] || t.status;
+    if(t.stage && !['done','failed'].includes(t.status)) st += ' · ' + t.stage;
+    bits.push(st);
+    if(t.vol_parts && ['collecting','waiting_volumes'].includes(t.status)) bits.push('已收 ' + t.vol_parts + ' 卷');
+    return bits;
+  }
+
+  function patch(tasks){
+    const ids = tasks.map(t => String(t.id));
+    const cur = [...list.querySelectorAll('.row')].map(r => r.dataset.id);
+    const sameOrder = ids.length === cur.length && ids.every((v,i) => v === cur[i]);
+    if(!sameOrder){
+      const frag = document.createDocumentFragment();
+      tasks.forEach(t => frag.appendChild(buildRow(t)));
+      list.querySelectorAll('.row').forEach(r => r.remove());
+      list.insertBefore(frag, empty);
+      applyFilter();
+      return;
+    }
+    tasks.forEach(t => {
+      const r = list.querySelector('.row[data-id="' + t.id + '"]');
+      if(!r) return;
+      r.dataset.status = t.status; r.dataset.name = t.file_name || ''; r.dataset.author = t.author || '';
+      const dot = r.querySelector('.dot');
+      dot.className = 'dot ' + (DOT[t.status] || 'd-idle');
+      r.classList.toggle('is-fail', t.status === 'failed');
+      r.classList.toggle('is-todo', ['waiting','waiting_volumes','collecting'].includes(t.status));
+      const meta = r.querySelector('.row-meta');
+      // 只在内容真的变了才重写：每 5 秒无脑 innerHTML 会把手指下面那个节点换掉，
+      // 触摸端会出现「按下去了但 click 没触发」的假死感
+      const sig = metaText(t).join('|');
+      if(meta.dataset.sig !== sig){
+        meta.dataset.sig = sig;
+        meta.innerHTML = metaText(t).map(x => '<span>' + esc(x) + '</span>').join('');
+      }
+      const bar = r.querySelector('.track i');
+      if(bar && t.progress != null && bar.style.width !== t.progress + '%'){
+        bar.style.width = t.progress + '%';
+      }
+    });
+    applyFilter();
+  }
+
+  function buildRow(t){
+    const d = document.createElement('div');
+    d.className = 'row' + (t.status === 'failed' ? ' is-fail'
+      : (['waiting','waiting_volumes','collecting'].includes(t.status) ? ' is-todo' : ''));
+    d.dataset.id = t.id; d.dataset.status = t.status;
+    d.dataset.name = t.file_name || ''; d.dataset.author = t.author || '';
+    const actions = [];
+    if(t.status === 'waiting') actions.push('<a class="btn sm pri" href="/task/' + t.id + '">填作者</a>');
+    else if(['failed','skipped','waiting_volumes','collecting'].includes(t.status))
+      actions.push('<button class="btn sm" data-act="retry" data-id="' + t.id + '">重新处理</button>');
+    if(t.target_path) actions.push('<button class="btn sm ghost" data-copy="' + esc(t.target_path) + '">复制路径</button>');
+    d.innerHTML =
+      '<span class="dot ' + (DOT[t.status] || 'd-idle') + '"></span>' +
+      '<div class="row-main"><div class="row-title"><a href="/task/' + t.id + '">' + esc(t.file_name) + '</a></div>' +
+      '<div class="row-meta">' + metaText(t).map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' +
+      (t.progress && !['done','failed','skipped','merged','waiting'].includes(t.status)
+        ? '<div class="track"><i style="width:' + t.progress + '%"></i></div>' : '') +
+      '</div><div class="row-actions">' + actions.join('') + '</div>';
+    return d;
+  }
+
+  function esc(s){return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+  let authWarned = false, paused = false;
+  async function tick(){
+    if(paused || document.hidden) return;
+    try{
+      const r = await fetch('/api/tasks?limit=80', {credentials:'same-origin'});
+      if(r.status === 401){
+        if(!authWarned){ authWarned = true; toast('登录已过期，刷新页面即可', 'err'); }
+        return;
+      }
+      const d = await r.json();
+      if(!d.tasks) return;
+      patch(d.tasks);
+      setStats(d.stats || {});
+      document.getElementById('seenAt').textContent = '刚刚';
+    }catch(e){}
+  }
+
+  // 事件绑在 document 上而不是 #rows：
+  // 「需要你处理」卡片在列表之外，绑在列表上时它的「重新处理」点了没有任何反应
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    const copy = e.target.closest('[data-copy]');
+    if(copy){
+      try{ await navigator.clipboard.writeText(copy.dataset.copy); toast('路径已复制', 'ok'); }
+      catch(_){ toast('复制失败，手动选中吧', 'err'); }
+      return;
+    }
+    if(!btn) return;
+    const id = btn.dataset.id, act = btn.dataset.act;
+    btn.disabled = true; const old = btn.textContent; btn.textContent = '处理中…';
+    try{
+      const r = await fetch('/api/task/' + id + '/' + act, {method:'POST', credentials:'same-origin'});
+      const d = await r.json().catch(() => ({ok:false, info:'返回内容无法解析'}));
+      toast(d.info || (d.ok ? '已提交' : '失败'), d.ok ? 'ok' : 'err');
+      if(d.ok && act === 'retry'){
+        const row = list.querySelector('.row[data-id="' + id + '"]');
+        if(row){
+          row.dataset.status = 'queued';
+          row.querySelector('.dot').className = 'dot d-run';
+          row.querySelector('.row-actions').innerHTML = '';
+        }
+        const item = btn.closest('.todo-item');
+        if(item){
+          const card = item.closest('.todo');
+          item.remove();
+          const left = card ? card.querySelectorAll('.todo-item').length : 0;
+          const cnt = card ? card.querySelector('.count') : null;
+          if(cnt) cnt.textContent = left;
+          if(card && left === 0) card.remove();
+        }
+        setTimeout(tick, 700);
+      } else if(d.ok){
+        setTimeout(tick, 700);
+      }
+    }catch(err){ toast('请求失败：' + err, 'err'); }
+    btn.disabled = false; btn.textContent = old;
+  });
+
+  document.getElementById('seg').addEventListener('click', e => {
+    const b = e.target.closest('button[data-st]');
+    if(!b) return;
+    document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b));
+    filter.st = b.dataset.st;
+    syncUrl(); applyFilter();
+  });
+
+  let qt = null;
+  q.addEventListener('input', () => {
+    clearTimeout(qt);
+    qt = setTimeout(() => { filter.kw = q.value; syncUrl(); applyFilter(); }, 180);
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key === '/' && document.activeElement !== q){ e.preventDefault(); q.focus(); }
+    if(e.key === 'Escape' && document.activeElement === q){ q.value = ''; filter.kw = ''; applyFilter(); }
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', () => { tick(); toast('已刷新', 'ok'); });
+  const denseBtn = document.getElementById('denseBtn');
+  const denseKey = 'pb_dense';
+  function setDense(on){
+    list.classList.toggle('dense', on);
+    denseBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    denseBtn.textContent = on ? '标准显示' : '紧凑显示';
+    try{ localStorage.setItem(denseKey, on ? '1' : '0'); }catch(_){}
+  }
+  denseBtn.addEventListener('click', () => setDense(!list.classList.contains('dense')));
+  try{ if(localStorage.getItem(denseKey) === '1') setDense(true); }catch(_){}
+
+  function syncUrl(){
+    const p = new URLSearchParams();
+    if(filter.st !== 'all') p.set('st', filter.st);
+    if(filter.kw) p.set('q', filter.kw);
+    const s = p.toString();
+    history.replaceState(null, '', s ? '?' + s : location.pathname);
+  }
+  (function initFromUrl(){
+    const p = new URLSearchParams(location.search);
+    const st = p.get('st'), kw = p.get('q') || '';
+    if(kw){ q.value = kw; filter.kw = kw; }
+    if(st){
+      const b = document.querySelector('#seg button[data-st="' + st + '"]');
+      if(b){ document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); filter.st = st; }
+    }
+    applyFilter();
+  })();
+
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) tick(); });
+  setInterval(tick, 5000);
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,37 @@
+services:
+  portrait-bot:
+    build:
+      context: .
+      args:
+        # 拉不动 Docker Hub / apt 慢时，在 .env 里设 BUILD_PROXY=http://192.168.1.10:7890
+        HTTP_PROXY: "${BUILD_PROXY:-}"
+        HTTPS_PROXY: "${BUILD_PROXY:-}"
+        APT_MIRROR: "${APT_MIRROR:-mirrors.tuna.tsinghua.edu.cn}"
+        PIP_INDEX: "${PIP_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+    image: portrait-bot:251201-author   # 换 tag 强制 rebuild（同一 tag 下 compose 不会重新 build）
+    container_name: portrait-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Shanghai
+      PUID: "${PUID:-1026}"
+      PGID: "${PGID:-100}"
+      CONFIG_PATH: /config/config.yaml
+    volumes:
+      # 目标图库（按你的实际情况改 /volume1/Portrait 前面的宿主机路径）
+      - /volume1/Portrait:/library
+      # 配置 / 密码本 / 日志
+      - ./config:/config
+      # 下载缓冲、数据库、Telegram 会话
+      - ./data:/data
+    ports:
+      # 左边是宿主机端口（可改），右边是容器内端口（不用动）
+      - "${WEB_PORT:-8099}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}规则试算 · Portrait Bot{% endblock %}
+{% block nav_rules %}on{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>规则试算</h1>
+    <p class="lede">输入一个文件名，看它会识别出哪个作者、落到哪个目录。调好规则再批量用，避免错归档。</p>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <input type="text" id="name" style="flex:1 1 380px"
+           placeholder="例：[社团 (ABC)] 夏の思い出.zip">
+    <button class="btn pri" onclick="preview()">试算</button>
+  </div>
+  <div id="out" style="margin-top:14px"></div>
+</div>
+
+<div class="card">
+  <div style="margin-bottom:8px;color:var(--dim)">当前生效的作者识别规则（按顺序，先命中先用）</div>
+  <table>
+    <thead><tr><th style="width:190px">规则名</th><th>正则</th></tr></thead>
+    <tbody>
+      {% for p in patterns %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td class="mono">{{ p.regex }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="dim" style="margin-top:10px;font-size:12px">
+    改规则请编辑 <span class="mono">config/config.yaml</span> 里的 <span class="mono">organize.author_patterns</span>，
+    然后重启容器：<span class="mono">docker compose restart</span>。
+    分组名必须是 <span class="mono">author</span>。
+  </div>
+</div>
+
+<div class="card">
+  <div style="margin-bottom:8px;color:var(--dim)">其他关键参数</div>
+  <div class="kv">
+    <div><span>图库根目录</span><span class="mono">{{ cfg.library_root }}</span></div>
+    <div><span>相似度阈值</span>{{ cfg.get('organize.fuzzy_threshold') }}</div>
+    <div><span>自动采用相似目录</span>{{ '是' if cfg.get('organize.auto_use_fuzzy') else '否（只提示，等人工确认）' }}</div>
+    <div><span>未识别作者时</span>{{ cfg.get('organize.unknown_author') }}</div>
+    <div><span>同冲突处理</span>{{ cfg.get('organize.on_conflict') }}</div>
+    <div><span>密码条数</span>{{ cfg.passwords()|length }}</div>
+  </div>
+</div>
+
+<script>
+async function preview(){
+  const name = document.getElementById('name').value.trim();
+  if(!name) return;
+  const fd = new FormData(); fd.append('name', name);
+  const r = await fetch('/api/preview', {method:'POST', body: fd});
+  const d = await r.json();
+  const out = document.getElementById('out');
+  if(!d.author){
+    out.innerHTML = `<div style="color:var(--wait)">⚠️ 没有规则命中，这个包会进「未识别作者」目录，需要手工改名。</div>`;
+    return;
+  }
+  const howMap = {exact:'同名目录存在（精确匹配）',normalized:'归一化后匹配到已有目录',
+                  fuzzy:'相似目录，需确认',new:'将新建作者目录',ambiguous:'多个候选，需确认'};
+  let cands = (d.candidates||[]).map(c=>`<div class="mono dim">${esc(c.name)} — ${c.score}</div>`).join('');
+  let lib = (d.library_candidates||[]).map(c=>`<div class="mono dim">${esc(c.name)} — ${c.score} 分（${esc(c.how)}）</div>`).join('');
+  out.innerHTML = `
+    <div class="kv">
+      <div><span>识别作者</span><b>${esc(d.author)}</b>（规则：${esc(d.rule)}）</div>
+      <div><span>清洗后目录名</span><span class="mono">${esc(d.display_author||d.author)}</span></div>
+      <div><span>匹配方式</span>${howMap[d.how]||d.how||'-'}</div>
+      <div><span>将落到</span><span class="mono">${esc(d.target||'-')}</span></div>
+      ${d.note?`<div><span>说明</span>${esc(d.note)}</div>`:''}
+    </div>
+    ${cands?`<div style="margin-top:8px;color:var(--dim)">相似候选：</div>${cands}`:''}
+    ${lib?`<div style="margin-top:8px;color:var(--dim)">库里已有目录的匹配打分（≥ ${d.library_min_score} 分才会自动采用）：</div>${lib}`:''}`;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+</script>
+{% endblock %}

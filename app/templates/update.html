@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}更新 · Portrait Bot{% endblock %}
+{% block nav_update %}on{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>更新</h1>
+    <p class="lede">代码只来自镜像。改了代码或换了包，都在宿主上重建一次镜像，再等健康检查通过。</p>
+  </div>
+</div>
+
+{% if info.legacy %}
+<div class="banner warn">
+  <div>
+    <b>还留着旧的热更新目录</b> · <code>{{ info.root }}</code><br>
+    它已经不会被读取了，可以删掉腾空间。
+    <pre class="mt">rm -rf {{ info.root }}</pre>
+  </div>
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>更新方式：在宿主重建镜像</h2>
+    <span class="spacer"></span>
+    <button class="btn sm" data-copy="cd /volume1/docker/portrait-bot && sudo bash update.sh" type="button">复制命令</button>
+  </div>
+  <p class="sub">「网页上传热更新」已经关掉了 —— 它靠叠加文件生效，一旦和镜像版本不同步，
+    就会出现有的文件新、有的旧，表现为整站 500，很难查。</p>
+  <pre class="mt">cd /volume1/docker/portrait-bot && sudo bash update.sh</pre>
+  <p class="hint mt">脚本会：备份 .env → 重建镜像 → 重启容器 → 等健康检查 → 打印日志。</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>这次是传了新包</h2></div>
+  <pre>cd /volume1/docker
+rm -rf /tmp/pb &amp;&amp; mkdir -p /tmp/pb
+tar xzf portrait-bot-deploy.tar.gz -C /tmp/pb
+\cp -rf /tmp/pb/portrait-bot/app/. /volume1/docker/portrait-bot/app/
+find /volume1/docker/portrait-bot/app -name '._*' -delete
+cd /volume1/docker/portrait-bot &amp;&amp; sudo bash update.sh
+rm -rf /tmp/pb</pre>
+  <p class="hint mt">关键是 <code>app/</code> 整个目录要同步完（含 <code>templates/</code> 和 <code>static/</code>），
+    漏文件就会出现某个页面 500。</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>容器里当前运行的代码</h2></div>
+  <div class="kv">
+    <div><span>代码目录</span><span class="mono">{{ info.app_dir }}</span></div>
+    <div><span>Python 文件</span>{{ info.files }} 个</div>
+    <div><span>web.py 时间</span><span class="mono">{{ info.mt }}</span></div>
+    <div><span>模板</span><span class="mono">{{ info.tpls|join(', ') if info.tpls else '（缺失！）' }}</span></div>
+  </div>
+  <p class="hint mt">这些是镜像里的内容，重建镜像后才会变。路径权限和磁盘状态看
+    <a href="/api/update/diag">/api/update/diag</a>。</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => {
+  b.addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '已复制'; }
+    catch(_){ b.textContent = '复制失败'; }
+    setTimeout(() => { b.textContent = '复制命令'; }, 1600);
+  });
+});
+</script>
+{% endblock %}

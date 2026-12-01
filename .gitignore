@@ -1,0 +1,25 @@
+# ===== 凭据与运行数据（绝对不要提交）=====
+.env
+.env.*
+!.env.example
+.env.bak.*
+config/config.yaml
+config/passwords.txt
+config/llm.key
+data/
+*.db
+*.db-wal
+*.db-shm
+*.session
+*.session-journal
+
+# ===== 测试产物（脚本保留，跑出来的目录不提交）=====
+_selftest/*/
+_selftest/preview_*.html
+__pycache__/
+*.pyc
+.DS_Store
+
+# ===== 部署包 =====
+*.tar.gz
+*.tar

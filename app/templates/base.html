@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{% block title %}Portrait Bot{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="shell topbar-in">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">P</span><span>Portrait Bot</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/" class="{% block nav_home %}{% endblock %}">任务看板</a>
+      <a href="/rules" class="{% block nav_rules %}{% endblock %}">规则试算</a>
+      <a href="/passwords" class="{% block nav_pwd %}{% endblock %}">密码本</a>
+      <a href="/llm" class="{% block nav_llm %}{% endblock %}">大模型</a>
+      <a href="/update" class="{% block nav_update %}{% endblock %}">更新</a>
+      <a href="/config" class="{% block nav_config %}{% endblock %}">配置</a>
+    </nav>
+    <div class="topbar-side">
+      <span class="dot d-ok" aria-hidden="true"></span><span>运行中</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="shell">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="foot">
+  Portrait Bot · 图库 <code>{% if cfg %}{{ cfg.library_root }}{% else %}/library{% endif %}</code>
+  · 压缩包、分卷、贴子链接都从这里归档
+</footer>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

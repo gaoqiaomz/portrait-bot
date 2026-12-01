@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}大模型 · Portrait Bot{% endblock %}
+{% block nav_llm %}on{% endblock %}
+{% block content %}
+
+{% if saved %}
+<div class="banner ok">
+  已保存，立即生效（不用重启）。改的是 <code>{{ config_path }}</code> 的 <code>llm:</code> 段。
+</div>
+{% endif %}
+
+{% if err %}
+<div class="banner err"><div>{{ err }}</div></div>
+{% endif %}
+
+{% if not writable %}
+<div class="banner err">
+  <div><b>配置目录不可写</b> · <code>{{ config_path }}</code><br>检查容器的 PUID/PGID。</div>
+</div>
+{% endif %}
+
+<div class="page-head">
+  <div>
+    <h1>大模型仲裁</h1>
+    <p class="lede">只在本地拿不准时调用：没识别出作者、匹配分不够、或需要新建目录。已匹配到库内目录时不调用，省 token。</p>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    <b>开关与预算</b>
+    {% if available %}
+      <span class="badge s-done">已启用</span>
+    {% elif enabled %}
+      <span class="badge s-waiting">已开启但没密钥</span>
+    {% else %}
+      <span class="badge s-skipped">未启用</span>
+    {% endif %}
+    <span class="chip">今日调用 <b>{{ calls_today }}</b> 次</span>
+    <span class="chip">上限 <b>{{ daily_limit }}</b></span>
+  </div>
+
+  <form method="post" action="/llm" autocomplete="off">
+    <div class="grid">
+      <div>
+        <div class="dim" style="font-size:12px;margin-bottom:5px">接口地址（OpenAI 兼容）</div>
+        <input type="text" id="fBase" name="base_url" value="{{ base_url }}" style="width:100%" placeholder="https://api.deepseek.com/v1">
+        <div class="dim" style="font-size:11px;margin-top:4px">
+          DeepSeek 填 <span class="mono">https://api.deepseek.com</span>，带不带 <span class="mono">/v1</span> 都行
+          （官方说明 <span class="mono">/v1</span> 与模型版本无关）；其他厂商通常必须带 <span class="mono">/v1</span>
+        </div>
+      </div>
+      <div>
+        <div class="dim" style="font-size:12px;margin-bottom:5px">模型名</div>
+        <input type="text" id="fModel" name="model" value="{{ model }}" list="modelList" style="width:100%" placeholder="deepseek-flash">
+        <datalist id="modelList">
+          <option value="deepseek-flash">DeepSeek 便宜版（默认）</option>
+          <option value="deepseek-v4-pro">DeepSeek 强推理（贵）</option>
+          <option value="gpt-4o-mini">OpenAI 小模型</option>
+          <option value="qwen-plus">通义千问</option>
+          <option value="glm-4-flash">智谱 GLM</option>
+        </datalist>
+        <div class="dim" style="font-size:11px;margin-top:4px">
+          DeepSeek 现役是 <span class="mono">deepseek-flash</span> / <span class="mono">deepseek-v4-pro</span>；
+          旧的 <span class="mono">deepseek-chat</span>、<span class="mono">deepseek-reasoner</span> 已下线，填了会 400
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <div class="dim" style="font-size:12px;margin-bottom:5px">
+        API Key
+        {% if key_masked %}
+          <span class="mono" style="color:var(--ok)">已配置 {{ key_masked }}</span>
+          {% if key_source == 'file' %}（网页保存）{% elif key_source == 'env' %}（来自 .env 的 {{ key_env }}）{% else %}（来自 config.yaml）{% endif %}
+          —— 留空表示不修改
+        {% else %}
+          <span style="color:#d29922">还没配置</span>
+        {% endif %}
+      </div>
+      <input type="password" id="fKey" name="api_key" value="" autocomplete="new-password"
+             style="
+                    border-radius:7px;padding:7px 10px;font-size:13px;font-family:ui-monospace,Menlo,monospace"
+             placeholder="sk-...">
+      <label class="dim" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px">
+        <input type="checkbox" name="clear_key" value="1"> 清除网页保存的密钥（之后退回 .env / config 里的值）
+      </label>
+    </div>
+
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <div class="dim" style="font-size:12px;margin-bottom:5px">每次最多发多少个候选目录</div>
+        <input type="text" name="max_candidates" value="{{ max_candidates }}" style="width:100%">
+      </div>
+      <div>
+        <div class="dim" style="font-size:12px;margin-bottom:5px">每日调用上限（0 = 不限）</div>
+        <input type="text" name="daily_limit" value="{{ daily_limit }}" style="width:100%">
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <div class="dim" style="font-size:12px;margin-bottom:5px">单次超时（秒）</div>
+        <input type="text" name="timeout" value="{{ timeout }}" style="width:100%">
+      </div>
+      <div style="padding-top:22px">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px">
+          <input type="checkbox" name="enabled" value="1" {% if enabled %}checked{% endif %}> 启用大模型仲裁
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;margin-left:16px">
+          <input type="checkbox" name="call_on_new" value="1" {% if call_on_new %}checked{% endif %}> 新建目录时也问一次
+        </label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap">
+      <button class="btn pri" type="submit">保存并生效</button>
+      <button class="btn" type="button" id="btnTest">测试连接</button>
+      <span class="dim" style="font-size:11px">用上面当前填的值测，不需要先保存、也不要求已启用</span>
+      <span class="dim" id="testOut" style="font-size:12px"></span>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div style="color:var(--dim);margin-bottom:10px">什么情况下才会调模型</div>
+  <div class="kv">
+    <div><span>不调用</span>本地已经匹配到库里某个作者目录（≥ <b>{{ cfg.get('organize.library_min_score', 80) }}</b> 分）</div>
+    <div><span>调用</span>需要新建目录，或用 <span class="mono">154_</span> 这类文件名本地认不出作者</div>
+    <div><span>调用</span>规则认出的作者和库里已有目录打架（宁可问你，也不乱放）</div>
+    <div><span>兜底</span>超时 / 没密钥 / 回复无法解析 → 当作没答案，退回「待确认」，不会放错</div>
+  </div>
+  <div class="dim" style="margin-top:10px;font-size:12px">
+    候选目录最多发 {{ max_candidates }} 个，不是把整个图库发过去，所以单次大约几百 token。
+    真正省钱的不是压候选数，而是上面第一条：大部分包本地就能定，一次都不调。
+  </div>
+</div>
+
+<div class="card">
+  <div style="color:var(--dim);margin-bottom:8px">密钥存在哪</div>
+  <div class="kv">
+    <div><span>网页保存</span><span class="mono">{{ key_file }}</span>（权限 600，跟着 <span class="mono">./config</span> 卷走）</div>
+    <div><span>优先级</span>网页密钥 &gt; .env 的 <span class="mono">{{ key_env }}</span> &gt; config.yaml 的 <span class="mono">llm.api_key</span></div>
+    <div><span>说明</span>在网页上填了就以网页为准，重启也还是它；勾「清除」才会退回 .env</div>
+  </div>
+</div>
+
+<script>
+document.getElementById('btnTest').addEventListener('click', async () => {
+  const out = document.getElementById('testOut');
+  const body = new URLSearchParams({
+    base_url: document.getElementById('fBase').value,
+    model: document.getElementById('fModel').value,
+    api_key: document.getElementById('fKey').value,
+  });
+  out.textContent = '测试中…（会真发一次请求，最多等十几秒）';
+  try {
+    const r = await fetch('/api/llm/test', {method: 'POST', body});
+    const d = await r.json();
+    if (d.ok) {
+      const a = d.answer || {};
+      let msg = `<span style="color:var(--ok)">通</span> ${d.ms}ms · ` +
+        `<span class="mono">${esc(d.model || '')}</span> · ` +
+        `folder=<b>${esc(a.folder || '空')}</b> new=<b>${esc(a.new_author || '空')}</b> ` +
+        `置信度 ${a.confidence}`;
+      if (d.enabled === false) {
+        msg += `<br><span style="color:#d29922">但当前「未启用」：勾上「启用大模型仲裁」并点保存，才会真正参与归档</span>`;
+      }
+      out.innerHTML = msg;
+    } else {
+      out.innerHTML = `<span style="color:var(--err)">不通</span> ${esc(d.note || '')}` +
+        (d.ms ? `（${d.ms}ms）` : '');
+    }
+  } catch (e) {
+    out.innerHTML = `<span style="color:var(--err)">请求失败</span> ${esc(String(e))}`;
+  }
+});
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,128 @@
+# 复制成 config.yaml 后按需修改：cp config/config.example.yaml config/config.yaml
+# 密码本另建：config/passwords.txt（一行一个密码，会自动创建）
+
+# ================= 路径 =================
+paths:
+  # 容器内路径，对应 docker-compose 里 /volume1/Portrait:/library
+  library_root: /library
+  # 上面那个容器路径在 NAS 上的真实位置，只用于把报错提示翻译成你能直接执行的命令
+  host_library_root: /volume1/Portrait
+  # 项目目录在 NAS 上的位置，同样只用于报错提示
+  host_project_dir: /volume1/docker/portrait-bot
+  # 目录属主被 NAS 改掉、容器写不了时：空闲状态下自己退出让 docker 重启来修复
+  # （启动时 entrypoint 会把 /data /config 的属主改回 PUID）。有任务在跑时不会重启。
+  self_fix_restart: true
+  work_dir: /data/work
+  incoming_dir: /data/incoming
+  review_dir: /data/review          # 作者无法唯一确定的包放这里，等人工确认
+  archive_dir: /data/archives       # 原压缩包留档（按作者分目录）；留空=放进图包目录的 _archives
+  passwords_file: /config/passwords.txt
+  db_path: /data/tasks.db
+
+# ================= Telegram =================
+tg:
+  session_path: /data/session/portrait-bot
+  # 允许使用的人（Telegram user id），空列表=所有人。用 /id 命令查自己的 id
+  allowed_user_ids: []
+  # 仅处理这些扩展名的文件，留空=所有压缩包后缀
+  archive_exts: [".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".001"]
+  # 并行下载：多个 worker 各取一段。1=关掉并行。
+  # 实际能快到多少取决于线路和 Telegram 侧限速，用 `python -m app.speedtest <任务号>` 实测
+  # 建议 4~8；超过 10 容易触发 FLOOD_WAIT，反而更慢
+  download_workers: 4
+  # 每块大小（KB）。Telegram 单次 getFile 上限就是 512KB，填更大也是 512
+  part_size_kb: 512
+  # 下载后是否删除 Telegram 会话里的临时文件（true=省空间）
+  clean_incoming: true
+
+# ================= 解压 =================
+extract:
+  recursive: true            # 递归解压包内嵌套的压缩包
+  max_depth: 2
+  delete_nested: true        # 解压嵌套包后删除内层压缩包
+  zip_codepage: 936          # 处理 GBK 中文文件名；不需要就写 0
+  max_password_tries: 500    # 密码本最多试多少个，防止误配超大字典
+  keep_archive: true         # 原压缩包是否保留到 <作者>/_archives/
+
+# ================= 分卷包（3GB+ 大包常见）=================
+volumes:
+  enabled: true
+  staging_dir: /data/incoming/_groups   # 分卷先收在这里，凑齐再处理
+  settle_seconds: 90                    # 最后一卷到达后静置多久开始处理（卷多时调大）
+  timeout_minutes: 30                   # 从最后一卷到达算起，超时仍未集齐就报错
+
+# ================= 作者识别与归档 =================
+organize:
+  # 按顺序匹配，第一个命中即用。分组必须叫 author
+  author_patterns:
+    - name: "方括号里的社团(作者)"
+      regex: '^\s*[\[【（(][^\[\]【】]{0,40}[\[【（(](?P<author>[^\[\]【】（）()]{1,64})[\]】）)]'
+    - name: "开头方括号作者"
+      regex: '^\s*[\[【（(]\s*(?P<author>[^\[\]【】（）()]{1,64}?)\s*[\]】）)]'
+    - name: "@handle"
+      regex: '[@＠](?P<author>[A-Za-z0-9_.\-]{2,64})'
+    - name: "作者 - 标题"
+      regex: '^(?P<author>[^\[\]【】（）()\-–—_]{2,40}?)\s*[-–—]\s+\S'
+    - name: "作者_标题_序号"
+      regex: '^(?P<author>[^\[\]【】（）()_]{2,40})_[^_]{2,}'
+  # 清洗时去掉的作者名后缀/噪声词
+  author_strip_suffix: ["pixiv", "fanbox", "fantia", "patreon", "合集", "图包", "整理", "无修正"]
+  # 别名映射：命中的作者名 -> 实际已有文件夹名（解决同一作者多种写法）
+  author_aliases: {}
+  # 以库为准：先扫图库里已有的目录名，再拿它们匹配文件名（前缀/包含/相似）
+  library_match: true
+  # 低于这个分数不自动采用，转「待确认」。100=同名 90=前缀 80=包含 70/60=相似
+  library_min_score: 80
+  # 归一化后仍找不到同名文件夹时，用相似度兜底
+  fuzzy_threshold: 0.90
+  auto_use_fuzzy: false      # false=只提示，不自动放；true=直接放到相似度最高的文件夹
+  unknown_author: "未识别作者"
+  # 包内只有一个根目录时，直接把该目录当作一个图包放进去
+  flatten_single_root: true
+  on_conflict: "merge"       # merge=合并并给重名文件加后缀; rename=整个包加后缀; skip=跳过
+
+# ================= 大模型仲裁（可选，默认关闭）=================
+# 只在「本地拿不准」时调用：未识别 / 匹配分低于 library_min_score / 规则与库冲突
+llm:
+  enabled: false
+  base_url: https://api.deepseek.com/v1
+  model: deepseek-flash
+  api_key_env: LLM_API_KEY      # 密钥优先从这里读；也可在 WebUI「大模型」页填
+  key_file: /config/llm.key     # WebUI 保存的密钥落在这里（权限 600）
+  max_candidates: 30            # 每次最多发多少个候选目录（库比这少就全发）
+  timeout: 20
+  # DeepSeek 默认开思考模式，会把 max_tokens 花在推理上；这里默认关掉
+  # enabled / disabled，只对 deepseek 端点生效，其他厂商不会收到这个参数
+  thinking: disabled
+  # 本地已匹配库内目录时不会调用模型；下面这个开关管「需要新建目录时要不要也问一次」
+  # 打开的价值：能发现同一作者换了写法（Son Ye Eun vs 손예은），避免目录分裂
+  call_on_new: true
+  # 每天最多调用多少次，防止异常情况下疯狂重试烧钱；0=不限
+  daily_limit: 200
+
+# ================= 链接抓取（标题 + 图片的贴子）=================
+# 发一个「消息里基本只有链接」的贴子给 bot，或 /grab <链接>，
+# 就会取页面标题当文件夹名，把图片按原文件名存进去，再走作者识别+归档。
+# 这一块全部可以不写，代码里有同样的默认值。
+linkgrab:
+  enabled: true
+  proxy: ""                  # 留空 = 跟随 tg.proxy；走别的出口填 http://host:port；写 direct = 直连
+  timeout: 20                # 单次请求超时（秒）
+  max_page_mb: 5             # 页面 HTML 最多读多大
+  max_images: 80             # 每个链接最多下多少张
+  max_image_mb: 30           # 单张图片上限
+  min_image_bytes: 2048      # 小于这个当图标/占位图跳过
+  user_agent: ""             # 留空用内置的桌面 Chrome UA
+
+# ================= 更新 =================
+# 热更新已关闭：代码只来自镜像，更新请在宿主执行
+#   cd /volume1/docker/portrait-bot && bash update.sh
+# 下面的 dir 只用于页面上提示「有个旧的热更新目录可以删」，不影响运行。
+update:
+  enabled: false
+  # dir: /data/updates
+
+# ================= WebUI =================
+web:
+  host: 0.0.0.0
+  port: 8080
